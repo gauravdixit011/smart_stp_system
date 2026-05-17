@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Smart STP Dashboard</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            background: #f4f7fc;
+            font-family: Arial, sans-serif;
+        }
+
+        .dashboard-title {
+            font-size: 50px;
+            font-weight: bold;
+            margin-bottom: 40px;
+        }
+
+        .kpi-card {
+            border-radius: 20px;
+            padding: 25px;
+            color: white;
+            transition: 0.3s;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+            min-height: 135px;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .kpi-value {
+            font-size: 38px;
+            font-weight: bold;
+        }
+
+        .kpi-label {
+            font-size: 18px;
+            opacity: 0.9;
+        }
+
+        .blue {
+            background: linear-gradient(135deg, #007bff, #00c6ff);
+        }
+
+        .green {
+            background: linear-gradient(135deg, #28a745, #7dffb3);
+        }
+
+        .orange {
+            background: linear-gradient(135deg, #ff9800, #ffc107);
+        }
+
+        .red {
+            background: linear-gradient(135deg, #dc3545, #ff6b81);
+        }
+
+        .purple {
+            background: linear-gradient(135deg, #6f42c1, #b388ff);
+        }
+
+        .dark {
+            background: linear-gradient(135deg, #343a40, #6c757d);
+        }
+
+        .chart-card {
+            background: white;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            min-height: 380px;
+        }
+
+        .chart-card canvas {
+            display: block;
+            width: 100%;
+            height: 320px;
+            max-height: 360px;
+        }
+
+        .filter-card {
+            background: white;
+            padding: 22px;
+            border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.09);
+            margin-bottom: 30px;
+        }
+
+        .filter-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #1f2937;
+        }
+
+        .small-muted {
+            color: #6b7280;
+            font-size: 14px;
+        }
+
+        @media(max-width: 768px) {
+            .dashboard-title {
+                font-size: 32px;
+            }
+
+            .container-fluid {
+                padding: 22px !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container-fluid p-5">
+
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+
+        <div class="dashboard-title mb-0">
+            Smart STP Daulatganj Dashboard
+        </div>
+
+        {% if request.user.is_authenticated %}
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+
+            <span class="me-3">
+                Welcome, <strong>{{ request.user.username }}</strong>
+            </span>
+
+            <a href="{% url 'admin:index' %}"
+               class="btn btn-outline-primary btn-sm">
+                Admin Panel
+            </a>
+
+            <form method="post"
+                  action="{% url 'logout' %}"
+                  class="m-0">
+                {% csrf_token %}
+
+                <button type="submit"
+                        class="btn btn-outline-secondary btn-sm">
+                    Logout
+                </button>
+            </form>
+
+        </div>
+        {% endif %}
+
+    </div>
+
+  
+
+    <div class="row g-4">
+
+        <!-- Total Records -->
+        <div class="col-xl-3 col-md-6">
+
+            <div class="kpi-card blue">
+
+                <div class="kpi-label">
+                    Total Flow Records
+                </div>
+
+                <div class="kpi-value">
+                    {{ total_flow|default:'0' }}
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Inlet Flow -->
+        <div class="col-xl-3 col-md-6">
+
+            <div class="kpi-card green">
+
+                <div class="kpi-label">
+                    Latest Inlet Flow (MLD)
+                </div>
+
+                <div class="kpi-value">
+                    {% if latest_flow %}
+                        {{ latest_flow.inlet_flow|default:'0' }}
+                    {% else %}
+                        0
+                    {% endif %}
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Treated Flow -->
+        <div class="col-xl-3 col-md-6">
+
+            <div class="kpi-card orange">
+
+                <div class="kpi-label">
+                    Latest Treated Flow (MLD)
+                </div>
+
+                <div class="kpi-value">
+                    {% if latest_flow %}
+                        {{ latest_flow.treated_flow|default:'0' }}
+                    {% else %}
+                        0
+                    {% endif %}
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Capacity -->
+        <div class="col-xl-3 col-md-6">
+
+            <div class="kpi-card red">
+
+                <div class="kpi-label">
+                    Capacity Utilization
+                </div>
+
+                <div class="kpi-value">
+                    {% if latest_flow %}
+                        {{ latest_flow.capacity_utilization|floatformat:1|default:'0.0' }}%
+                    {% else %}
+                        0.0%
+                    {% endif %}
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- BOD -->
+        <div class="col-xl-3 col-md-6">
+
+            <div class="kpi-card purple">
+
+                <div class="kpi-label">
+                    BOD Level
+                </div>
+
+                <div class="kpi-value">
+                    {% if latest_quality %}
+                        {{ latest_quality.bod|default:'0' }}
+                    {% else %}
+                        0
+                    {% endif %}
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- COD -->
+        <div class="col-xl-3 col-md-6">
+
+            <div class="kpi-card dark">
+
+                <div class="kpi-label">
+                    COD Level
+                </div>
+
+                <div class="kpi-value">
+                    {% if latest_quality %}
+                        {{ latest_quality.cod|default:'0' }}
+                    {% else %}
+                        0
+                    {% endif %}
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Equipment -->
+        <div class="col-xl-3 col-md-6">
+
+            <div class="kpi-card green">
+
+                <div class="kpi-label">
+                    Running Equipment
+                </div>
+
+                <div class="kpi-value">
+                    {{ active_equipment|default:'0' }}/{{ total_equipment|default:'0' }}
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Maintenance -->
+        <div class="col-xl-3 col-md-6">
+
+            <div class="kpi-card orange">
+
+                <div class="kpi-label">
+                    Maintenance Records
+                </div>
+
+                <div class="kpi-value">
+                    {{ maintenance_count|default:'0' }}
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+  
+
+      <!-- DATE FILTER SECTION -->
+
+    <div class="filter-card my-4">
+
+        <form method="get"
+              class="row g-2 align-items-end">
+
+            <div class="col-lg-4 col-md-6">
+
+                <div class="filter-title">
+                    24-Hour Flow Trend Filter
+                </div>
+
+                <div class="small-muted">
+                    Select a date to view hourly inlet and treated flow.
+                </div>
+
+            </div>
+
+            <div class="col-lg-3 col-md-6">
+
+                <label class="form-label fw-bold">
+                    Select Date
+                </label>
+
+                <input type="date"
+                       name="date"
+                       value="{{ selected_date|date:'Y-m-d' }}"
+                       class="form-control form-control-lg">
+
+            </div>
+
+            <div class="col-lg-2 col-md-6">
+
+                <button type="submit"
+                        class="btn btn-primary btn-lg w-100">
+                    Filter
+                </button>
+
+            </div>
+
+            <div class="col-lg-2 col-md-6">
+
+                <a href="{% url 'dashboard' %}"
+                   class="btn btn-secondary btn-lg w-100">
+                    Reset
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+
+    <!-- CHART SECTION -->
+
+    <div class="row mt-5 g-4">
+
+        <div class="col-xl-8">
+
+            <div class="chart-card">
+
+               <h3 class="mb-2">
+    Morning vs Evening Flow Comparison
+</h3>
+
+<p class="small-muted mb-4">
+    Selected Date:
+    <strong>{{ selected_date|date:"d M Y" }}</strong>
+    |
+    Morning: 06:00 AM - 12:00 PM
+    |
+    Evening: 04:00 PM - 08:00 PM
+</p>
+                <canvas id="flowChart"></canvas>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-4">
+
+            <div class="chart-card">
+
+                <h3 class="mb-4">
+                    Water Quality
+                </h3>
+
+                <canvas id="qualityChart"></canvas>
+
+            </div>
+
+        </div>
+
+    </div>
+
+      <div class="row mt-4">
+
+        <div class="col-md-6">
+
+            <div class="chart-card">
+
+                <h3 class="mb-4">
+                    Reporting
+                </h3>
+
+                <p class="mb-3">
+                    Generate a PDF report with the latest STP metrics, flow trends, and quality values.
+                </p>
+
+                <a href="{% url 'reportsystem:generate' %}"
+                   class="btn btn-primary">
+                    Download Report
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    const flowCtx = document.getElementById('flowChart').getContext('2d');
+
+    new Chart(flowCtx, {
+        type: 'bar',
+
+        data: {
+            labels: {{ flow_labels|default:'[]'|safe }},
+
+            datasets: [
+                {
+                    label: 'Inlet Flow',
+                    data: {{ inlet_flow_data|default:'[]'|safe }},
+                    backgroundColor: 'rgba(0, 123, 255, 0.75)',
+                    borderColor: '#007bff',
+                    borderWidth: 2
+                },
+                {
+                    label: 'Treated Flow',
+                    data: {{ treated_flow_data|default:'[]'|safe }},
+                    backgroundColor: 'rgba(40, 167, 69, 0.75)',
+                    borderColor: '#28a745',
+                    borderWidth: 2
+                }
+            ]
+        },
+
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+                legend: {
+                    position: 'top'
+                },
+
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.dataset.label + ': ' + context.raw + ' MLD';
+                        }
+                    }
+                }
+            },
+
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Average Flow in MLD'
+                    }
+                },
+
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Time Period'
+                    }
+                }
+            }
+        }
+    });
+    const qualityCtx = document.getElementById('qualityChart').getContext('2d');
+
+    new Chart(qualityCtx, {
+        type: 'doughnut',
+
+        data: {
+            labels: ['BOD', 'COD', 'TSS'],
+
+            datasets: [{
+                data: [
+                    {% if latest_quality %}
+                        {{ latest_quality.bod|default:'0' }},
+                        {{ latest_quality.cod|default:'0' }},
+                        {{ latest_quality.tss|default:'0' }}
+                    {% else %}
+                        0, 0, 0
+                    {% endif %}
+                ],
+
+                backgroundColor: [
+                    '#007bff',
+                    '#28a745',
+                    '#ffc107'
+                ],
+
+                borderWidth: 0
+            }]
+        },
+
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
